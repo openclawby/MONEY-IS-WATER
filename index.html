@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Money is Water · Whole-Market Capital Flow</title>
+<style>
+  :root{
+    --in:#3ee6a0; --out:#ff5d6c; --acc:#4a9eff;
+    --eq:#4a9eff; --cx:#ffb648; --fx:#37e0c8; --cm:#ffd24a;
+    --glass:rgba(10,16,28,.62); --border:rgba(120,160,220,.15);
+    --fg:#eaf2fb; --dim:#8296b0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#04060c;color:var(--fg);overflow:hidden;
+    font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC",sans-serif}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+  #flow{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
+  #flow.drag{cursor:grabbing}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(135% 105% at 50% 42%,transparent 54%,rgba(2,4,9,.85) 100%)}
+  .panel{position:fixed;z-index:3;background:var(--glass);border:1px solid var(--border);
+    border-radius:15px;backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);
+    box-shadow:0 12px 44px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.05)}
+  .lbl{font-size:9.5px;letter-spacing:1.1px;text-transform:uppercase;color:var(--dim);font-weight:700;white-space:nowrap}
+
+  /* ---- top bar ---- */
+  #top{top:14px;left:14px;right:14px;height:62px;display:flex;align-items:center;gap:16px;padding:0 18px}
+  #brand{display:flex;flex-direction:column;min-width:150px}
+  #brand .t{font-weight:800;font-size:15.5px;letter-spacing:.3px;white-space:nowrap;
+    background:linear-gradient(90deg,#7cffcf,#4a9eff 78%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #brand .s{font-size:10px;color:var(--dim);margin-top:1px;white-space:nowrap}
+  .macro{display:flex;align-items:center;gap:17px}
+  .stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .stat .v{font-size:14px;font-weight:700;white-space:nowrap}
+  .stat .v.in{color:var(--in)} .stat .v.out{color:var(--out)}
+  .stat .v .up{color:var(--in)} .stat .v .dn{color:var(--out)}
+  .sub{font-size:9.5px;color:var(--dim);white-space:nowrap}
+  #fg{display:flex;align-items:center;gap:8px}
+  #fgRing{width:42px;height:42px;flex:none}
+  .grow{flex:1;min-width:8px}
+  .toggle{display:flex;gap:2px;background:rgba(0,0,0,.28);border:1px solid var(--border);border-radius:9px;padding:2px;flex:none}
+  .toggle button{background:transparent;border:0;color:var(--dim);font:600 11px/1 inherit;padding:6px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+  .toggle button.on{background:var(--acc);color:#04060c}
+  #lang button{padding:6px 9px}
+
+  /* ---- left: asset-class overview ---- */
+  #classes{position:fixed;left:14px;top:88px;z-index:3;display:flex;flex-direction:column;gap:9px;width:158px}
+  .cls{background:var(--glass);border:1px solid var(--border);border-radius:12px;
+    backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+    box-shadow:0 8px 30px rgba(0,0,0,.35);
+    display:flex;flex-direction:column;gap:5px;padding:11px 13px;cursor:pointer;transition:transform .15s,border-color .15s}
+  .cls:hover{transform:translateX(3px)}
+  .cls .h{display:flex;align-items:center;gap:8px}
+  .cls .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .cls .nm{font-weight:700;font-size:13px}
+  .cls .val{margin-left:auto;font-size:13px;font-weight:700}
+  .cls .meta{font-size:10px;color:var(--dim)}
+
+  /* ---- right: cross-market flow board ---- */
+  #side{right:14px;top:88px;bottom:72px;width:264px;padding:13px 13px 8px;display:flex;flex-direction:column}
+  #side h3{margin:2px 2px 9px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:7px}
+  #side h3 i{width:7px;height:7px;border-radius:50%;flex:none}
+  .grp{flex:1;display:flex;flex-direction:column;gap:5px;overflow:hidden;min-height:0}
+  .row{position:relative;display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;
+    background:rgba(255,255,255,.022);overflow:hidden}
+  .row .bar{position:absolute;left:0;top:0;bottom:0;border-radius:8px;opacity:.15}
+  .row .cls-tag{font-size:9px;color:var(--dim);min-width:44px;z-index:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .sym{font-weight:700;font-size:12.5px;z-index:1}
+  .row .amt{margin-left:auto;font-size:12px;z-index:1}
+  .in .bar{background:var(--in)} .in .amt{color:var(--in)}
+  .out .bar{background:var(--out)} .out .amt{color:var(--out)}
+
+  /* ---- bottom bar ---- */
+  #bottom{left:14px;right:14px;bottom:14px;height:46px;display:flex;align-items:center;gap:18px;padding:0 20px}
+  .legend{display:flex;gap:15px;font-size:11px;color:var(--dim)}
+  .legend i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:-1px}
+  .legend .gi{background:var(--in);box-shadow:0 0 7px var(--in)} .legend .ri{background:var(--out);box-shadow:0 0 7px var(--out)}
+  .legend .pi{background:#b98cff;box-shadow:0 0 7px #b98cff}
+  #hint{color:var(--dim);font-size:11px}
+  .mini{margin-left:auto;display:flex;align-items:center;gap:14px}
+  .mini .k{font-size:10px;color:var(--dim)}
+  #dot{width:8px;height:8px;border-radius:50%;background:var(--in);box-shadow:0 0 8px var(--in)}
+  #dot.bad{background:#d29922;box-shadow:0 0 8px #d29922}
+
+  #zoom{position:fixed;right:14px;bottom:72px;z-index:3;display:flex;flex-direction:column;transform:translateY(-8px)}
+  #zoom button{width:30px;height:30px;background:var(--glass);border:1px solid var(--border);color:var(--fg);font-size:17px;cursor:pointer;backdrop-filter:blur(12px)}
+  #zoom button:first-child{border-radius:9px 9px 0 0} #zoom button:last-child{border-radius:0 0 9px 9px;border-top:0}
+
+  #tip{position:fixed;z-index:5;pointer-events:none;display:none;padding:9px 12px;border-radius:10px;
+    background:rgba(6,10,20,.92);border:1px solid var(--border);backdrop-filter:blur(8px);font-size:12px;max-width:240px}
+  #tip .tt{font-weight:700;margin-bottom:3px} #tip .tr{color:var(--dim);font-size:11px}
+
+  @media (max-width:1280px){ .macro .stat.opt{display:none} }
+  @media (max-width:1120px){ #classes{display:none} }
+  @media (max-width:860px){ #side{display:none} }
+</style>
+</head>
+<body>
+<canvas id="flow"></canvas>
+<div id="vignette"></div>
+
+<div class="panel" id="top">
+  <div id="brand"><span class="t">💧 MONEY IS WATER</span><span class="s" data-i18n="brand_sub"></span></div>
+  <div class="macro">
+    <div class="stat"><span class="lbl" data-i18n="pulse"></span><span class="v mono"><b class="up" id="oUp">—</b> <b class="dn" id="oDown">—</b></span></div>
+    <div class="stat"><span class="lbl" data-i18n="leader"></span><span class="v in" id="oTop">—</span></div>
+    <div class="stat opt"><span class="lbl" data-i18n="laggard"></span><span class="v out" id="oBot">—</span></div>
+    <div class="stat"><span class="lbl" data-i18n="stable"></span><span class="v mono" id="mStable">—</span></div>
+    <div id="fg">
+      <svg id="fgRing" viewBox="0 0 42 42"><circle cx="21" cy="21" r="16.5" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="4"/>
+        <circle id="fgArc" cx="21" cy="21" r="16.5" fill="none" stroke="#3ee6a0" stroke-width="4" stroke-linecap="round"
+          stroke-dasharray="103.7" stroke-dashoffset="103.7" transform="rotate(-90 21 21)"/>
+        <text id="fgTxt" x="21" y="25" text-anchor="middle" font-size="13" font-weight="800" fill="#eaf2fb">—</text></svg>
+      <div style="display:flex;flex-direction:column"><span class="lbl" data-i18n="fg"></span><span class="sub" id="fgLabel" style="font-size:11px;color:var(--fg)">—</span></div>
+    </div>
+    <div class="stat opt"><span class="lbl" data-i18n="dom"></span><span class="v mono" id="mDom">—</span></div>
+  </div>
+  <div class="grow"></div>
+  <div class="toggle" id="win">
+    <button data-w="1h" class="on">1H</button><button data-w="12h">12H</button><button data-w="24h">24H</button><button data-w="1w">1W</button><button data-w="2w">2W</button><button data-w="1M">1M</button>
+  </div>
+  <div class="toggle" id="lang"><button data-l="en" class="on">EN</button><button data-l="zh">中</button></div>
+</div>
+
+<div id="classes"></div>
+
+<div class="panel" id="side">
+  <h3><i style="background:var(--in);box-shadow:0 0 7px var(--in)"></i><span data-i18n="inflow_top"></span></h3>
+  <div class="grp" id="inflow"></div>
+  <h3 style="margin-top:6px"><i style="background:var(--out);box-shadow:0 0 7px var(--out)"></i><span data-i18n="outflow_top"></span></h3>
+  <div class="grp" id="outflow"></div>
+</div>
+
+<div id="zoom"><button id="zin">+</button><button id="zout">−</button></div>
+
+<div class="panel" id="bottom">
+  <div class="legend"><span><i class="gi"></i><span data-i18n="legend_in"></span></span><span><i class="ri"></i><span data-i18n="legend_out"></span></span>
+    <span><i class="pi"></i><span data-i18n="legend_dark"></span></span></div>
+  <span id="hint" data-i18n="hint"></span>
+  <div class="mini"><span class="k" data-i18n="zoom"></span><span class="mono" id="mZoom">1.0×</span>
+    <span class="k" data-i18n="updated"></span><span class="mono" id="mTime">—</span><span id="dot"></span></div>
+</div>
+
+<div id="tip"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

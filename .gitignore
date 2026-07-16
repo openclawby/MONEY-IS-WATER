@@ -1,0 +1,14 @@
+# secrets & local
+.env
+# python
+.venv/
+__pycache__/
+*.pyc
+# node / next leftovers
+/node_modules
+/.next/
+/out/
+# brainstorm mockups
+.superpowers/
+# macos
+.DS_Store
